@@ -164,6 +164,10 @@
           if (dt > 0) velocity = Math.max(-25, Math.min(25, dy / dt * 16));
           lastY = y; lastT = now;
         } else if (type === 'touchend') {
+          // A fast swipe may fire few/no touchmove events — check the total
+          // distance from startY to the lift point so it isn't mistaken for a tap.
+          var endY = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientY : lastY;
+          if (!moved && Math.abs(endY - startY) > TAP_THRESHOLD) moved = true;
           if (!moved && !selectMode) {
             // Tap (or double-tap): stop any fling, scroll to bottom, bring up keyboard.
             stopFling();
