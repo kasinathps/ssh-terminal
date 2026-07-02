@@ -13,7 +13,7 @@
        programmatically breaks scrollTop events (which update baseY for selection). */
     .xterm-viewport::-webkit-scrollbar { display: none; }
     .xterm-viewport { scrollbar-width: none; }
-    .xterm-rows { will-change: auto; }
+    .xterm-rows { will-change: transform; }
     .xterm, .xterm * { touch-action: none; -webkit-user-select: none; user-select: none; }
   </style>
   <script>
@@ -101,6 +101,21 @@
         if (vp) vp.scrollTop = Math.max(0, Math.min(maxScroll(), gestureBase + gestureOffset));
         gestureOffset = 0; applyTransform(0);
       }
+      // During a drag/fling, the transform moves content visually but xterm
+      // doesn't re-render rows for the new position until scrollTop changes.
+      // This syncs scrollTop when the transform offset exceeds 2 row heights,
+      // filling in blank content without re-rendering on every frame.
+      var rowH = 0;
+      function maybeSyncScroll() {
+        if (!vp) return;
+        if (rowH === 0) rowH = vp.clientHeight / term.rows;
+        if (Math.abs(gestureOffset) < rowH * 2) return;
+        var target = Math.max(0, Math.min(maxScroll(), gestureBase + gestureOffset));
+        vp.scrollTop = target;       // triggers xterm re-render (rows fill in)
+        gestureBase = target;        // new base for next delta
+        gestureOffset = 0;           // reset — transform was 0'd by scrollTop
+        applyTransform(0);
+      }
 
       function touchToCell(e) {
         var rect = root.getBoundingClientRect();
@@ -141,12 +156,12 @@
           var y = t1.clientY, now = Date.now();
           var dy = lastY - y;
           if (selectMode) { doSelect(touchToCell(e)); }
-          else { gestureOffset = clamp(gestureOffset + dy); applyTransform(gestureOffset); }
+          else { gestureOffset = clamp(gestureOffset + dy); applyTransform(gestureOffset); maybeSyncScroll(); }
           var dt = now - lastT;
           if (dt > 0) velocity = Math.max(-25, Math.min(25, dy / dt * 16));
           lastY = y; lastT = now;
         } else if (type === 'touchend') {
-          if (!moved) {
+          if (!moved && !selectMode) {
             // Tap (or double-tap): stop any fling, scroll to bottom, bring up keyboard.
             stopFling();
             commitScroll();
@@ -163,6 +178,7 @@
               (function step() {
                 gestureOffset = clamp(gestureOffset + velocity);
                 applyTransform(gestureOffset);
+                maybeSyncScroll();
                 velocity *= 0.88;
                 if (Math.abs(velocity) > 0.3 && gestureOffset > -gestureBase && gestureBase + gestureOffset < maxScroll())
                   flingRAF = requestAnimationFrame(step);
