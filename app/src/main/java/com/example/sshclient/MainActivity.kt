@@ -104,8 +104,11 @@ class MainActivity : AppCompatActivity() {
 
         /** Mirror a single character typed in the xterm terminal into the
          *  compose box so both stay in sync. Guarded by [syncing] so the
-         *  TextWatcher doesn't re-send it to the shell (it's already sent). */
+         *  TextWatcher doesn't re-send it to the shell (it's already sent).
+         *  Skipped in alt-screen mode (full-screen apps consume chars
+         *  without echo). */
         private fun mirrorToCompose(c: Char) {
+            if (altScreenActive) return
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 when (c) {
@@ -160,7 +163,25 @@ class MainActivity : AppCompatActivity() {
                 imm.showSoftInput(binding.terminalWebView, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
             }
         }
+
+        @JavascriptInterface
+        fun onAltScreenChange(altScreen: Boolean) {
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                altScreenActive = altScreen
+                // Clear compose box on transitions — full-screen apps don't
+                // echo, so any text in the box is stale.
+                syncing = true
+                binding.composeInput.text.clear()
+                syncing = false
+            }
+        }
     }
+
+    /** True while a full-screen app (vim, htop, less, …) is using the
+     *  alternate screen buffer. The compose box stops mirroring chars
+     *  in this mode since they're consumed without echo. */
+    @Volatile private var altScreenActive = false
 
     /** Sends one keystroke, applying the sticky Ctrl/Alt modifier if armed. */
     private fun sendKey(c: Char) {
@@ -582,7 +603,17 @@ private fun setupKeyBar() {
         }
 
         override fun afterTextChanged(s: android.text.Editable?) {
-            if (syncing || !needResync) return
+            if (syncing) return
+            // In alt-screen mode (vim, htop, less…), the app consumes chars
+            // without echoing — clear the box so it doesn't show stale text.
+            if (altScreenActive) {
+                syncing = true
+                s?.clear()
+                syncing = false
+                needResync = false
+                return
+            }
+            if (!needResync) return
             needResync = false
             val text = s?.toString().orEmpty()
             // Clear the shell's line (Ctrl-U) and retype it from scratch so

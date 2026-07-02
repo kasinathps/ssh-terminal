@@ -209,8 +209,19 @@
       }
       window.addEventListener('resize', scheduleResize);
 
+      var lastBufferType = 'normal';
       window._termReady = function () {
-        window._receiveTerminalData = function (data) { term.write(data); };
+        window._receiveTerminalData = function (data) {
+          term.write(data);
+          // Detect alt-screen transitions (vim, htop, less, etc.) and notify
+          // the Android side so the compose box can stop mirroring chars that
+          // full-screen apps consume without echoing.
+          var t = term.buffer.active.type;
+          if (t !== lastBufferType) {
+            lastBufferType = t;
+            try { SshBridge.onAltScreenChange(t === 'alternate'); } catch (e) {}
+          }
+        };
         window._flushPending(term);
       };
 
