@@ -51,17 +51,15 @@ class MainActivity : AppCompatActivity() {
         setupKeyBar()
 
         binding.connectButton.setOnClickListener {
-            if (viewModel.isConnected.value) disconnect() else connect()
+            if (viewModel.isConnected.value || viewModel.isConnecting.value) disconnect() else connect()
         }
         binding.keyFileButton.setOnClickListener { pickKeyFile() }
         binding.forwardButton.setOnClickListener { showForwardDialog() }
         binding.reconnectButton.setOnClickListener { viewModel.reconnect() }
-        // Long-press the host field to clear the saved known_hosts store so the
-        // next connect re-prompts for the host key (server key changed, etc.).
-        binding.hostInput.setOnLongClickListener {
+        binding.hostKeysButton.setOnClickListener {
             if (viewModel.isConnected.value) {
                 Toast.makeText(this, "Disconnect first to clear host keys", Toast.LENGTH_SHORT).show()
-                return@setOnLongClickListener true
+                return@setOnClickListener
             }
             AlertDialog.Builder(this)
                 .setTitle("Clear saved host keys?")
@@ -72,7 +70,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 .setNegativeButton("Cancel", null)
                 .show()
-            true
         }
     }
 
@@ -216,10 +213,14 @@ class MainActivity : AppCompatActivity() {
                 combine(viewModel.isConnected, viewModel.isConnecting, viewModel.canReconnect) { c, connecting, recon ->
                     Triple(c, connecting, recon)
                 }.collect { (connected, connecting, canReconnect) ->
-                    binding.connectButton.isEnabled = !connecting
-                    binding.connectButton.text = getString(
-                        if (connected) R.string.disconnect else R.string.connect
-                    )
+                    // Button is always enabled: becomes "Cancel" while connecting
+                    // (calls disconnect() which interrupts the in-flight connect).
+                    binding.connectButton.isEnabled = true
+                    binding.connectButton.text = when {
+                        connecting -> getString(R.string.cancel)
+                        connected -> getString(R.string.disconnect)
+                        else -> getString(R.string.connect)
+                    }
                     // Show a spinner overlay while connecting.
                     binding.loading.visibility = if (connecting) View.VISIBLE else View.GONE
                     // Hide the connection form once connected so the terminal
@@ -230,7 +231,17 @@ class MainActivity : AppCompatActivity() {
                     // we remember a successful prior connect.
                     binding.reconnectButton.visibility =
                         if (!connected && !connecting && canReconnect) View.VISIBLE else View.GONE
+                    binding.hostKeysButton.visibility =
+                        if (!connected && !connecting) View.VISIBLE else View.GONE
                     if (connected) binding.terminalWebView.requestFocus()
+                }
+            }
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.errorEvents.collect { msg ->
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -350,13 +361,20 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val forwards = viewModel.forwards.value
-        val labels = forwards.mapIndexed { i, pf ->
-            "$i. ${pf.label()}"
-        }.toTypedArray()
+        val labels = forwards.map { it.label() }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("Port forwards")
             .setItems(labels.takeIf { it.isNotEmpty() } ?: arrayOf("(none)")) { _, which ->
-                if (which >= 0 && which < forwards.size) viewModel.removeForward(forwards[which])
+                if (which < 0 || which >= forwards.size) return@setItems
+                val pf = forwards[which]
+                // Confirm before removing a live forward (higher stakes than
+                // clearing host keys, which already confirms).
+                AlertDialog.Builder(this)
+                    .setTitle("Remove forward?")
+                    .setMessage("Remove ${pf.label()}?")
+                    .setPositiveButton("Remove") { _, _ -> viewModel.removeForward(pf) }
+                    .setNegativeButton("Cancel", null)
+                    .show()
             }
             .setPositiveButton("Add") { _, _ -> showAddForwardDialog() }
             .setNegativeButton("Close", null)
@@ -495,7 +513,8 @@ private fun setupKeyBar() {
     private fun toggleSelect() {
         selectMode = !selectMode
         binding.keySel.isActivated = selectMode
-        binding.keySel.setBackgroundColor(if (selectMode) 0x55FFFFFF.toInt() else 0)
+        binding.keySel.setBackgroundColor(if (selectMode) 0xFF4CAF50.toInt() else 0)
+        binding.keySel.setTextColor(if (selectMode) 0xFF000000.toInt() else resources.getColor(R.color.terminal_fg, null))
         binding.terminalWebView.evaluateJavascript(
             "try{window._setSelectMode(${if (selectMode) "true" else "false"})}catch(e){}", null
         )
@@ -504,8 +523,14 @@ private fun setupKeyBar() {
     private fun updateModifierButtons() {
         binding.keyCtrl.isActivated = ctrlActive
         binding.keyAlt.isActivated = altActive
-        binding.keyCtrl.setBackgroundColor(if (ctrlActive) 0x55FFFFFF.toInt() else 0)
-        binding.keyAlt.setBackgroundColor(if (altActive) 0x55FFFFFF.toInt() else 0)
+        val activeBg = 0xFF4CAF50.toInt()    // solid green (accent) — hard to miss
+        val inactiveBg = 0
+        val activeText = 0xFF000000.toInt()  // black text on green
+        val inactiveText = resources.getColor(R.color.terminal_fg, null)
+        binding.keyCtrl.setBackgroundColor(if (ctrlActive) activeBg else inactiveBg)
+        binding.keyAlt.setBackgroundColor(if (altActive) activeBg else inactiveBg)
+        binding.keyCtrl.setTextColor(if (ctrlActive) activeText else inactiveText)
+        binding.keyAlt.setTextColor(if (altActive) activeText else inactiveText)
     }
 
     private fun setupComposeBox() {

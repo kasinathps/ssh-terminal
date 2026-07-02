@@ -5,8 +5,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -54,6 +57,10 @@ class SshViewModel(application: Application) : AndroidViewModel(application) {
     private val _canReconnect = MutableStateFlow(false)
     val canReconnect: StateFlow<Boolean> = _canReconnect.asStateFlow()
 
+    /** One-shot error events surfaced to the UI as Toasts (not just terminal text). */
+    private val _errorEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val errorEvents: SharedFlow<String> = _errorEvents.asSharedFlow()
+
     /** Remembered last successful connect (so a dropped link can be re-established
      *  with one tap, without re-entering the password which isn't persisted). */
     @Volatile private var lastConnect: LastConnect? = null
@@ -100,8 +107,10 @@ class SshViewModel(application: Application) : AndroidViewModel(application) {
                 appendTerminal("\r\n*** Connected to $host (agent-fwd=$agentForwarding) ***\r\n")
             } catch (e: HostKeyRejectedException) {
                 appendTerminal("\r\n*** ${e.message} — connection cancelled ***\r\n")
+                _errorEvents.tryEmit("Host key rejected — connection cancelled")
             } catch (e: Exception) {
                 appendTerminal("\r\n*** Error: ${e.message} ***\r\n")
+                _errorEvents.tryEmit("Connection failed: ${e.message}")
             } finally {
                 _isConnecting.value = false
             }
@@ -171,6 +180,7 @@ class SshViewModel(application: Application) : AndroidViewModel(application) {
                 appendTerminal("\r\n*** ${pf.label()} added ***\r\n")
             } catch (e: Exception) {
                 appendTerminal("\r\n*** Forward failed: ${e.message} ***\r\n")
+                _errorEvents.tryEmit("Forward failed: ${e.message}")
             }
         }
     }

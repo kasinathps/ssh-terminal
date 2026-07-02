@@ -157,6 +157,14 @@
                     android:text="Agent forwarding" />
 
                 <Button
+                    android:id="@+id/hostKeysButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="40dp"
+                    android:minWidth="64dp"
+                    android:text="Host Keys" />
+
+                <Button
                     android:id="@+id/reconnectButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

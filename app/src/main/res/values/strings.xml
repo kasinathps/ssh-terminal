@@ -8,6 +8,7 @@
     <string name="hint_key_pass">Key pass</string>
     <string name="connect">Connect</string>
     <string name="disconnect">Disconnect</string>
+    <string name="cancel">Cancel</string>
     <string name="hint_input">Type a command and press Enter</string>
     <string name="cd_arrow_up">Up arrow</string>
     <string name="cd_arrow_down">Down arrow</string>
