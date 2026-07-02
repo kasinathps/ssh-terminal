@@ -56,21 +56,6 @@ class MainActivity : AppCompatActivity() {
         binding.keyFileButton.setOnClickListener { pickKeyFile() }
         binding.forwardButton.setOnClickListener { showForwardDialog() }
         binding.reconnectButton.setOnClickListener { viewModel.reconnect() }
-        binding.hostKeysButton.setOnClickListener {
-            if (viewModel.isConnected.value) {
-                Toast.makeText(this, "Disconnect first to clear host keys", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            AlertDialog.Builder(this)
-                .setTitle("Clear saved host keys?")
-                .setMessage("This forgets all trusted host keys so the next connection re-prompts for verification.")
-                .setPositiveButton("Clear") { _, _ ->
-                    viewModel.clearKnownHosts()
-                    Toast.makeText(this, "Host keys cleared", Toast.LENGTH_SHORT).show()
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
-        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -231,8 +216,6 @@ class MainActivity : AppCompatActivity() {
                     // we remember a successful prior connect.
                     binding.reconnectButton.visibility =
                         if (!connected && !connecting && canReconnect) View.VISIBLE else View.GONE
-                    binding.hostKeysButton.visibility =
-                        if (!connected && !connecting) View.VISIBLE else View.GONE
                     if (connected) binding.terminalWebView.requestFocus()
                 }
             }
@@ -356,19 +339,14 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("InflateParams")
     private fun showForwardDialog() {
-        if (!viewModel.isConnected.value) {
-            Toast.makeText(this, "Connect first", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val forwards = viewModel.forwards.value
+        val connected = viewModel.isConnected.value
+        val forwards = if (connected) viewModel.forwards.value else emptyList()
         val labels = forwards.map { it.label() }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Port forwards")
-            .setItems(labels.takeIf { it.isNotEmpty() } ?: arrayOf("(none)")) { _, which ->
-                if (which < 0 || which >= forwards.size) return@setItems
+            .setTitle(if (connected) "Port forwards" else "Connection settings")
+            .setItems(labels.takeIf { it.isNotEmpty() } ?: arrayOf(if (connected) "(none)" else "Not connected")) { _, which ->
+                if (!connected || which < 0 || which >= forwards.size) return@setItems
                 val pf = forwards[which]
-                // Confirm before removing a live forward (higher stakes than
-                // clearing host keys, which already confirms).
                 AlertDialog.Builder(this)
                     .setTitle("Remove forward?")
                     .setMessage("Remove ${pf.label()}?")
@@ -376,7 +354,25 @@ class MainActivity : AppCompatActivity() {
                     .setNegativeButton("Cancel", null)
                     .show()
             }
-            .setPositiveButton("Add") { _, _ -> showAddForwardDialog() }
+            .setPositiveButton("Add") { _, _ ->
+                if (connected) showAddForwardDialog()
+                else Toast.makeText(this, "Connect first to add forwards", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("Host Keys") { _, _ ->
+                if (connected) {
+                    Toast.makeText(this, "Disconnect first to clear host keys", Toast.LENGTH_SHORT).show()
+                    return@setNeutralButton
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("Clear saved host keys?")
+                    .setMessage("This forgets all trusted host keys so the next connection re-prompts for verification.")
+                    .setPositiveButton("Clear") { _, _ ->
+                        viewModel.clearKnownHosts()
+                        Toast.makeText(this, "Host keys cleared", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
             .setNegativeButton("Close", null)
             .show()
     }

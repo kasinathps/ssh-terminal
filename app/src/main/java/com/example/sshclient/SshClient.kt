@@ -51,6 +51,11 @@ data class PortForward(
  *  JSch `Auth fail` / `cancel` string. */
 class HostKeyRejectedException(message: String) : Exception(message)
 
+/** Thrown when connect() was cancelled via disconnect() (thread interrupt /
+ *  socket close). Lets the ViewModel distinguish a deliberate cancel from a
+ *  genuine failure. */
+class ConnectCancelledException : Exception("cancelled")
+
 class SshClient(private val knownHostsFile: File? = null) {
 
     @Volatile private var session: Session? = null
@@ -142,7 +147,11 @@ class SshClient(private val knownHostsFile: File? = null) {
         pendingSession = s
         connectThread = Thread.currentThread()
         try {
-            s.connect(15000)
+            // 5s timeout: Thread.interrupt() does NOT unblock a plain
+            // java.net.Socket.connect() — only NIO channels are interruptible.
+            // A shorter timeout limits the worst-case wait for an unreachable
+            // host so the Cancel button doesn't appear to do nothing.
+            s.connect(5000)
             session = s
             pendingSession = null
 
@@ -152,7 +161,7 @@ class SshClient(private val knownHostsFile: File? = null) {
             if (pendingCols > 0 && pendingRows > 0) {
                 ch.setPtySize(pendingCols, pendingRows, pendingCols * 8, pendingRows * 16)
             }
-            ch.connect(15000)
+            ch.connect(5000)
             shell = ch
 
             running = true
@@ -168,6 +177,9 @@ class SshClient(private val knownHostsFile: File? = null) {
             try { s.disconnect() } catch (_: Exception) {}
             session = null
             shell = null
+            // Distinguish a deliberate cancel (disconnect() called during
+            // connect) from a genuine failure.
+            if (Thread.interrupted()) throw ConnectCancelledException()
             if (hostKeyRejected) throw HostKeyRejectedException("Host key rejected")
             throw e
         } finally {

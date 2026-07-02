@@ -105,6 +105,8 @@ class SshViewModel(application: Application) : AndroidViewModel(application) {
                 lastConnect = LastConnect(auth, host, port, agentForwarding)
                 _canReconnect.value = true
                 appendTerminal("\r\n*** Connected to $host (agent-fwd=$agentForwarding) ***\r\n")
+            } catch (e: ConnectCancelledException) {
+                appendTerminal("\r\n*** Connection cancelled ***\r\n")
             } catch (e: HostKeyRejectedException) {
                 appendTerminal("\r\n*** ${e.message} — connection cancelled ***\r\n")
                 _errorEvents.tryEmit("Host key rejected — connection cancelled")
