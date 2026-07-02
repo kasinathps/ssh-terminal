@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="xterm.css" />
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; background: #1e1e1e; overflow: hidden; }
+    #term { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 4px; box-sizing: border-box; }
+    .xterm { height: 100%; }
+    .xterm-viewport { background-color: #1e1e1e !important; overscroll-behavior: contain; }
+    /* Hide scrollbar — we manage scroll via transform, and changing overflowY
+       programmatically breaks scrollTop events (which update baseY for selection). */
+    .xterm-viewport::-webkit-scrollbar { display: none; }
+    .xterm-viewport { scrollbar-width: none; }
+    .xterm-rows { will-change: auto; }
+    .xterm, .xterm * { touch-action: none; -webkit-user-select: none; user-select: none; }
+  </style>
+  <script>
+    (function () {
+      const pending = [];
+      window._receiveTerminalData = function (data) { pending.push(data); };
+      window._termReady = function () {};
+      window._flushPending = function (term) { while (pending.length) term.write(pending.shift()); };
+    })();
+  </script>
+</head>
+<body>
+  <div id="term"></div>
+  <script src="xterm.js"></script>
+  <script src="xterm-addon-fit.js"></script>
+  <script>
+    (function () {
+      const term = new Terminal({
+        fontFamily: 'monospace, "DejaVu Sans Mono", "Courier New"',
+        fontSize: 14,
+        cursorBlink: true,
+        scrollback: 1000,
+        theme: {
+          background: '#1e1e1e',
+          foreground: '#d4d4d4',
+          cursor: '#d4d4d4',
+          selection: 'rgba(79,195,247,0.35)'
+        }
+      });
+      const fitAddon = new FitAddon.FitAddon();
+      term.loadAddon(fitAddon);
+      term.open(document.getElementById('term'));
+      try { fitAddon.fit(); } catch (e) {}
+
+      var vp = null, rows = null, root = term.element;
+      function grabEls() {
+        vp = root.querySelector('.xterm-viewport');
+        rows = root.querySelector('.xterm-rows');
+      }
+      grabEls();
+
+      // ============================================================= MODE
+      var selectMode = false;
+      window._setSelectMode = function (on) {
+        selectMode = on;
+        // Stop any active fling and sync scrollTop to the current transform
+        // position so baseY is correct for selection coordinates.
+        stopFling();
+        commitScroll();
+        if (!on) term.clearSelection();
+      };
+
+      // ============================================================= BLOCK XTERM
+      // xterm.js attaches mousedown + touchstart + touchmove on `root`
+      // (= term.element). Its touchmove does scrollTop += delta directly
+      // (lag source) and calls stopPropagation so our child-level handlers
+      // never fire. We intercept in the CAPTURE phase on root and call
+      // stopImmediatePropagation to kill xterm's handlers before they run.
+      ['mousedown','mousemove','mouseup','pointerdown','pointermove','pointerup',
+       'touchstart','touchmove','touchend'].forEach(function (type) {
+        root.addEventListener(type, function (e) {
+          handleTouch(e);
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }, { capture: true });
+      });
+
+      // ============================================================= TOUCH LOGIC
+      var gestureBase = 0, gestureOffset = 0;
+      var lastY = 0, lastT = 0, velocity = 0;
+      var flingRAF = null;
+      var selStart = null;
+      var moved = false;
+
+      function stopFling() { if (flingRAF) { cancelAnimationFrame(flingRAF); flingRAF = null; } }
+      function applyTransform(off) { if (rows) rows.style.transform = 'translate3d(0,' + (-off) + 'px,0)'; }
+      function maxScroll() { return vp ? (vp.scrollHeight - vp.clientHeight) : 0; }
+      function clamp(off) {
+        var t = gestureBase + off, max = maxScroll();
+        if (t < 0) off = -gestureBase;
+        if (t > max) off = max - gestureBase;
+        return off;
+      }
+      function commitScroll() {
+        if (vp) vp.scrollTop = Math.max(0, Math.min(maxScroll(), gestureBase + gestureOffset));
+        gestureOffset = 0; applyTransform(0);
+      }
+
+      function touchToCell(e) {
+        var rect = root.getBoundingClientRect();
+        var cellW = rect.width / term.cols, cellH = rect.height / term.rows;
+        var t = e.touches && e.touches[0] || e.changedTouches && e.changedTouches[0] || {};
+        return {
+          x: Math.max(0, Math.min(term.cols-1, Math.floor((t.clientX-root.getBoundingClientRect().left)/cellW))),
+          y: Math.max(0, Math.min(term.rows-1, Math.floor((t.clientY-root.getBoundingClientRect().top)/cellH)))
+        };
+      }
+
+      function doSelect(end) {
+        if (!selStart) return;
+        // Compute baseY directly from scrollTop — xterm's buffer.active.baseY
+        // (ydisp) is updated asynchronously via onRequestScrollLines and may
+        // be stale right after commitScroll().
+        var rowH = vp ? (vp.clientHeight / term.rows) : 0;
+        var base = rowH > 0 ? Math.round(vp.scrollTop / rowH) : 0;
+        var s = selStart, e = end, sc, sr, ec, er;
+        if (s.y < e.y || (s.y === e.y && s.x <= e.x)) { sc=s.x; sr=s.y; ec=e.x; er=e.y; }
+        else { sc=e.x; sr=e.y; ec=s.x; er=s.y; }
+        sr += base; er += base;
+        var len = (sr === er) ? (ec - sc) : ((term.cols - sc) + (er - sr - 1) * term.cols + ec);
+        try { term.select(sc, sr, len); } catch (e2) {}
+      }
+
+      function handleTouch(e) {
+        var type = e.type;
+        if (type === 'touchstart') {
+          stopFling(); moved = false;
+          var t0 = e.touches[0];
+          lastY = t0.clientY; lastT = Date.now(); velocity = 0;
+          if (selectMode) { selStart = touchToCell(e); doSelect(selStart); }
+          else { gestureBase = vp ? vp.scrollTop : 0; gestureOffset = 0; applyTransform(0); }
+        } else if (type === 'touchmove') {
+          moved = true;
+          var t1 = e.touches[0];
+          var y = t1.clientY, now = Date.now();
+          var dy = lastY - y;
+          if (selectMode) { doSelect(touchToCell(e)); }
+          else { gestureOffset = clamp(gestureOffset + dy); applyTransform(gestureOffset); }
+          var dt = now - lastT;
+          if (dt > 0) velocity = Math.max(-25, Math.min(25, dy / dt * 16));
+          lastY = y; lastT = now;
+        } else if (type === 'touchend') {
+          if (!moved) { term.focus(); try { SshBridge.showKeyboard(); } catch(e){} return; }  // tap = focus + keyboard
+          if (selectMode) {
+            try { var sel = term.getSelection(); if (sel) SshBridge.copyToClipboard(sel); } catch (e2) {}
+            term.clearSelection();
+          } else {
+            if (Math.abs(velocity) >= 2) {
+              (function step() {
+                gestureOffset = clamp(gestureOffset + velocity);
+                applyTransform(gestureOffset);
+                velocity *= 0.88;
+                if (Math.abs(velocity) > 0.3 && gestureOffset > -gestureBase && gestureBase + gestureOffset < maxScroll())
+                  flingRAF = requestAnimationFrame(step);
+                else { commitScroll(); flingRAF = null; }
+              })();
+            } else commitScroll();
+          }
+        }
+      }
+
+      term.onResize(function () { grabEls(); });
+      term.onData(function (data) { try { SshBridge.send(data); } catch (e) {} });
+
+      var rt = null;
+      function scheduleResize() {
+        if (rt) clearTimeout(rt);
+        rt = setTimeout(function () {
+          try { fitAddon.fit(); } catch (e) {}
+          try { SshBridge.resize(term.cols, term.rows); } catch (e) {}
+        }, 120);
+      }
+      window.addEventListener('resize', scheduleResize);
+
+      window._termReady = function () {
+        window._receiveTerminalData = function (data) { term.write(data); };
+        window._flushPending(term);
+      };
+
+      window._getCurrentLine = function (promptLen) {
+        try {
+          var b = term.buffer.active;
+          var line = b.getLine(b.baseY + b.cursorY);
+          if (!line) return '';
+          var text = line.translateToString(true);
+          if (promptLen > 0 && promptLen < text.length) text = text.substring(promptLen);
+          return text.trim();
+        } catch (e) { return ''; }
+      };
+
+      window.addEventListener('load', function () {
+        try { fitAddon.fit(); } catch (e) {}
+        window._termReady();
+        try { SshBridge.onReady(term.cols, term.rows); } catch (e) {}
+      });
+    })();
+  </script>
+</body>
+</html>

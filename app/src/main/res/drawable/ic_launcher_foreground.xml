@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Terminal window frame: rounded rect, slightly lighter than bg,
+         with a thin green border. Inner area is the "screen". -->
+    <path
+        android:fillColor="#262626"
+        android:strokeColor="#4CAF50"
+        android:strokeWidth="2"
+        android:pathData="M28,32 h52 a4,4 0 0 1 4,4 v36 a4,4 0 0 1 -4,4 h-52 a4,4 0 0 1 -4,-4 v-36 a4,4 0 0 1 4,-4 z" />
+
+    <!-- Title-bar dots (traffic-light style) for a "window" feel -->
+    <path android:fillColor="#E57373" android:pathData="M33,39 m-1.5,0 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0" />
+    <path android:fillColor="#FFB742" android:pathData="M39,39 m-1.5,0 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0" />
+    <path android:fillColor="#81C784" android:pathData="M45,39 m-1.5,0 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0" />
+
+    <!-- The terminal prompt: ">" symbol -->
+    <path
+        android:fillColor="#4CAF50"
+        android:strokeColor="#4CAF50"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M34,52 L41,57 L34,62" />
+
+    <!-- The block cursor "_" -->
+    <path
+        android:fillColor="#4CAF50"
+        android:pathData="M45,60 h8 v3 h-8 z" />
+</vector>

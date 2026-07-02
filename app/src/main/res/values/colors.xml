@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="terminal_bg">#FF1E1E1E</color>
+    <color name="terminal_fg">#FFD4D4D4</color>
+    <color name="accent">#FF4CAF50</color>
+
+    <color name="colorPrimary">#FF4CAF50</color>
+    <color name="colorPrimaryDark">#FF388E3C</color>
+    <color name="colorAccent">#FF4CAF50</color>
+    <color name="colorOnPrimary">#FFFFFFFF</color>
+    <color name="colorOnSurface">#FFD4D4D4</color>
+</resources>

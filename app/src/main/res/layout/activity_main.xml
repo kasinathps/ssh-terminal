@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/terminal_bg">
+
+<LinearLayout
+        android:id="@+id/formFields"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp">
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+                android:layout_width="0dp"
+                android:layout_weight="2"
+                android:layout_height="wrap_content"
+                android:hint="@string/hint_host">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/hostInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text"
+                    android:text="192.168.1.10" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:hint="@string/hint_port">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/portInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="number"
+                    android:text="22" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp">
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:hint="@string/hint_user">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/userInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:hint="@string/hint_pass"
+                app:passwordToggleEnabled="true">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/passInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textPassword"
+                    android:saveEnabled="false" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:gravity="center_vertical">
+
+            <Button
+                android:id="@+id/keyFileButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:text="Key: none" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:hint="Key pass"
+                app:passwordToggleEnabled="true">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/keyPassInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textPassword"
+                    android:saveEnabled="false" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:gravity="center_vertical">
+
+            <CheckBox
+                android:id="@+id/agentForwarding"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Agent forwarding" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent" />
+
+            <Button
+                android:id="@+id/reconnectButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:text="Reconnect"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/forwardButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:text="Forwards" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/connectButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="16dp"
+        android:layout_marginRight="16dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
+        android:text="@string/connect"
+        android:backgroundTint="@color/accent" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#FF333333" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <WebView
+            android:id="@+id/terminalWebView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:focusable="true"
+            android:focusableInTouchMode="true" />
+
+        <ProgressBar
+            android:id="@+id/loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone" />
+    </FrameLayout>
+
+<LinearLayout
+        android:id="@+id/keyBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="#FF262626"
+        android:visibility="gone">
+
+        <!-- Row 1: modifiers + special keys -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:orientation="horizontal">
+
+            <Button android:id="@+id/keyEsc"   style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="ESC"    android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyTab"   style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="TAB"    android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyCtrl"  style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="CTRL"   android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyAlt"   style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="ALT"    android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyCtrlC" style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="CTRL-C" android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyPgUp"  style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="PgUp"   android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyPgDn"  style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="PgDn"   android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyHome"  style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="Home"   android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyEnd"   style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="End"    android:textColor="@color/terminal_fg" />
+        </LinearLayout>
+
+        <!-- Row 2: full-width compose line + Send -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <EditText
+                android:id="@+id/composeInput"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:hint="@string/hint_input"
+                android:textColorHint="#FF888888"
+                android:textColor="@color/terminal_fg"
+                android:background="#FF1E1E1E"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:inputType="textVisiblePassword|textNoSuggestions"
+                android:imeOptions="actionSend|flagNoExtractUi|flagNoPersonalizedLearning"
+                android:importantForAutofill="no"
+                android:singleLine="true"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/keySend"
+                style="@style/KeyBarButton"
+                android:layout_width="wrap_content"
+                android:layout_weight="0"
+                android:layout_height="match_parent"
+                android:minWidth="56dp"
+                android:text="Send"
+                android:textColor="@color/terminal_fg" />
+        </LinearLayout>
+
+        <!-- Row 3: select toggle + arrows -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:orientation="horizontal">
+
+            <Button android:id="@+id/keySel"  style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="SEL"  android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyUp"   style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="▲"  android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyDn"   style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="▼"  android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyLf"   style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="◄"  android:textColor="@color/terminal_fg" />
+            <Button android:id="@+id/keyRt"   style="@style/KeyBarButton" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:text="►"  android:textColor="@color/terminal_fg" />
+        </LinearLayout>
+    </LinearLayout>
+
+</LinearLayout>
