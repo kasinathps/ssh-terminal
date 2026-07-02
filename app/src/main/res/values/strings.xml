@@ -5,7 +5,12 @@
     <string name="hint_port">Port</string>
     <string name="hint_user">Username</string>
     <string name="hint_pass">Password</string>
+    <string name="hint_key_pass">Key pass</string>
     <string name="connect">Connect</string>
     <string name="disconnect">Disconnect</string>
     <string name="hint_input">Type a command and press Enter</string>
+    <string name="cd_arrow_up">Up arrow</string>
+    <string name="cd_arrow_down">Down arrow</string>
+    <string name="cd_arrow_left">Left arrow</string>
+    <string name="cd_arrow_right">Right arrow</string>
 </resources>

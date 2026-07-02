@@ -216,20 +216,22 @@ class MainActivity : AppCompatActivity() {
                 combine(viewModel.isConnected, viewModel.isConnecting, viewModel.canReconnect) { c, connecting, recon ->
                     Triple(c, connecting, recon)
                 }.collect { (connected, connecting, canReconnect) ->
-                        binding.connectButton.isEnabled = !connecting
-                        binding.connectButton.text = getString(
-                            if (connected) R.string.disconnect else R.string.connect
-                        )
-                        // Hide the connection form once connected so the terminal
-                        // gets the whole screen (except the Disconnect button).
-                        binding.formFields.visibility = if (connected) View.GONE else View.VISIBLE
-                        binding.keyBar.visibility = if (connected) View.VISIBLE else View.GONE
-                        // One-tap reconnect only makes sense when disconnected and
-                        // we remember a successful prior connect.
-                        binding.reconnectButton.visibility =
-                            if (!connected && !connecting && canReconnect) View.VISIBLE else View.GONE
-                        if (connected) binding.terminalWebView.requestFocus()
-                    }
+                    binding.connectButton.isEnabled = !connecting
+                    binding.connectButton.text = getString(
+                        if (connected) R.string.disconnect else R.string.connect
+                    )
+                    // Show a spinner overlay while connecting.
+                    binding.loading.visibility = if (connecting) View.VISIBLE else View.GONE
+                    // Hide the connection form once connected so the terminal
+                    // gets the whole screen (except the Disconnect button).
+                    binding.formFields.visibility = if (connected) View.GONE else View.VISIBLE
+                    binding.keyBar.visibility = if (connected) View.VISIBLE else View.GONE
+                    // One-tap reconnect only makes sense when disconnected and
+                    // we remember a successful prior connect.
+                    binding.reconnectButton.visibility =
+                        if (!connected && !connecting && canReconnect) View.VISIBLE else View.GONE
+                    if (connected) binding.terminalWebView.requestFocus()
+                }
             }
         }
 
@@ -288,8 +290,11 @@ class MainActivity : AppCompatActivity() {
                 return@registerForActivityResult
             }
             keyPath = dest.absolutePath
-            val name = uri.lastPathSegment ?: "key"
-            binding.keyFileButton.text = "Key: $name"
+            val rawName = uri.lastPathSegment ?: "key"
+            // Truncate long SAF paths (e.g. "primary:Documents/long_key_name.pem")
+            // so the button doesn't squeeze the "Key pass" field off-screen.
+            val shortName = if (rawName.length > 20) rawName.take(18) + "…" else rawName
+            binding.keyFileButton.text = "Key: $shortName"
         } catch (e: Exception) {
             Toast.makeText(this, "Key load failed: ${e.message}", Toast.LENGTH_LONG).show()
         }
