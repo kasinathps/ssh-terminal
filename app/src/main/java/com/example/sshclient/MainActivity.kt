@@ -95,8 +95,19 @@ class MainActivity : AppCompatActivity() {
         fun send(data: String) {
             if (data.length == 1) {
                 val c = data[0]
+                // Check BEFORE sendKey clears the modifiers.
+                val modifierArmed = ctrlActive || altActive
                 sendKey(c)
-                mirrorToCompose(c)
+                if (modifierArmed) {
+                    // The sent sequence was transformed (Ctrl/Alt); mirroring
+                    // the original char would drift the compose box. Refresh
+                    // from the terminal instead so compose matches the shell.
+                    runOnUiThread {
+                        refreshComposeFromTerminal(delayMs = 100, promptLen = lastPromptLen)
+                    }
+                } else {
+                    mirrorToCompose(c)
+                }
             } else {
                 viewModel.send(data)
                 // Multi-char escape sequence (arrow, function key, etc.) →
@@ -355,45 +366,39 @@ class MainActivity : AppCompatActivity() {
                 listOf("Local (L)", "Remote (R)")
             )
         }
-        val lpEt = box("Local port", "8080", numeric = true)
-        val rhEt = box("Remote host", "127.0.0.1")
-        val rpEt = box("Remote port", "80", numeric = true)
+        // Direction-neutral labels: "Listen port" is where the forward listens
+        // (client-side for L, server-side for R); "Target port" is where it
+        // connects to. No label swapping needed regardless of direction.
+        val listenEt = box("Listen port", "8080", numeric = true)
+        val hostEt = box("Target host", "127.0.0.1")
+        val targetEt = box("Target port", "80", numeric = true)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 24, 48, 24)
             addView(dirSpinner)
-            addView(lpEt)
-            addView(rhEt)
-            addView(rpEt)
+            addView(listenEt)
+            addView(hostEt)
+            addView(targetEt)
         }
 
         AlertDialog.Builder(this)
             .setTitle("Add port forward")
             .setView(container)
             .setPositiveButton("Add") { _, _ ->
-                val lh = rhEt.text.toString().trim().ifEmpty { "127.0.0.1" }
-                val lp = lpEt.text.toString().trim().toIntOrNull() ?: run {
-                    Toast.makeText(this, "Bad local port", Toast.LENGTH_SHORT).show(); return@setPositiveButton
+                val host = hostEt.text.toString().trim().ifEmpty { "127.0.0.1" }
+                val listen = listenEt.text.toString().trim().toIntOrNull() ?: run {
+                    Toast.makeText(this, "Bad listen port", Toast.LENGTH_SHORT).show(); return@setPositiveButton
                 }
-                val rp = rpEt.text.toString().trim().toIntOrNull() ?: run {
-                    Toast.makeText(this, "Bad remote port", Toast.LENGTH_SHORT).show(); return@setPositiveButton
+                val target = targetEt.text.toString().trim().toIntOrNull() ?: run {
+                    Toast.makeText(this, "Bad target port", Toast.LENGTH_SHORT).show(); return@setPositiveButton
                 }
                 val isLocal = dirSpinner.selectedItemPosition == 0
-                val pf = if (isLocal) {
-                    PortForward(
-                        direction = PortForward.Direction.LOCAL,
-                        listenPort = lp,
-                        targetHost = lh,
-                        targetPort = rp
-                    )
-                } else {
-                    PortForward(
-                        direction = PortForward.Direction.REMOTE,
-                        listenPort = rp,
-                        targetHost = lh,
-                        targetPort = lp
-                    )
-                }
+                val pf = PortForward(
+                    direction = if (isLocal) PortForward.Direction.LOCAL else PortForward.Direction.REMOTE,
+                    listenPort = listen,
+                    targetHost = host,
+                    targetPort = target
+                )
                 viewModel.addForward(pf)
             }
             .setNegativeButton("Cancel", null)

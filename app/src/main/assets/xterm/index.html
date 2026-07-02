@@ -146,7 +146,15 @@
           if (dt > 0) velocity = Math.max(-25, Math.min(25, dy / dt * 16));
           lastY = y; lastT = now;
         } else if (type === 'touchend') {
-          if (!moved) { term.focus(); try { SshBridge.showKeyboard(); } catch(e){} return; }  // tap = focus + keyboard
+          if (!moved) {
+            // Tap (or double-tap): stop any fling, scroll to bottom, bring up keyboard.
+            stopFling();
+            commitScroll();
+            try { term.scrollToBottom(); } catch (e2) {}
+            term.focus();
+            try { SshBridge.showKeyboard(); } catch (e2) {}
+            return;
+          }
           if (selectMode) {
             try { var sel = term.getSelection(); if (sel) SshBridge.copyToClipboard(sel); } catch (e2) {}
             term.clearSelection();

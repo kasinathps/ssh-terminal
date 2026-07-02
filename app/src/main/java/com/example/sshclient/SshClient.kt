@@ -162,7 +162,12 @@ class SshClient(private val knownHostsFile: File? = null) {
             }
         } catch (e: Throwable) {
             // Clean up any half-built session so its socket doesn't linger.
+            // Also null out session/shell so the next connect() isn't blocked
+            // by the "Already connected" guard (happens when the SSH handshake
+            // succeeds but the shell channel open/connect fails).
             try { s.disconnect() } catch (_: Exception) {}
+            session = null
+            shell = null
             if (hostKeyRejected) throw HostKeyRejectedException("Host key rejected")
             throw e
         } finally {
