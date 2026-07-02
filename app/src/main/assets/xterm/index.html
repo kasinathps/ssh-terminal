@@ -87,6 +87,8 @@
       var flingRAF = null;
       var selStart = null;
       var moved = false;
+      var startY = 0;
+      var TAP_THRESHOLD = 8;  // px — small finger jitter won't prevent taps
 
       function stopFling() { if (flingRAF) { cancelAnimationFrame(flingRAF); flingRAF = null; } }
       function applyTransform(off) { if (rows) rows.style.transform = 'translate3d(0,' + (-off) + 'px,0)'; }
@@ -122,18 +124,15 @@
         var cellW = rect.width / term.cols, cellH = rect.height / term.rows;
         var t = e.touches && e.touches[0] || e.changedTouches && e.changedTouches[0] || {};
         return {
-          x: Math.max(0, Math.min(term.cols-1, Math.floor((t.clientX-root.getBoundingClientRect().left)/cellW))),
-          y: Math.max(0, Math.min(term.rows-1, Math.floor((t.clientY-root.getBoundingClientRect().top)/cellH)))
+          x: Math.max(0, Math.min(term.cols-1, Math.floor((t.clientX-rect.left)/cellW))),
+          y: Math.max(0, Math.min(term.rows-1, Math.floor((t.clientY-rect.top)/cellH)))
         };
       }
 
       function doSelect(end) {
         if (!selStart) return;
-        // Compute baseY directly from scrollTop — xterm's buffer.active.baseY
-        // (ydisp) is updated asynchronously via onRequestScrollLines and may
-        // be stale right after commitScroll().
-        var rowH = vp ? (vp.clientHeight / term.rows) : 0;
-        var base = rowH > 0 ? Math.round(vp.scrollTop / rowH) : 0;
+        var cellH = vp ? (vp.clientHeight / term.rows) : 0;
+        var base = cellH > 0 ? Math.round(vp.scrollTop / cellH) : 0;
         var s = selStart, e = end, sc, sr, ec, er;
         if (s.y < e.y || (s.y === e.y && s.x <= e.x)) { sc=s.x; sr=s.y; ec=e.x; er=e.y; }
         else { sc=e.x; sr=e.y; ec=s.x; er=s.y; }
@@ -147,14 +146,18 @@
         if (type === 'touchstart') {
           stopFling(); moved = false;
           var t0 = e.touches[0];
-          lastY = t0.clientY; lastT = Date.now(); velocity = 0;
+          lastY = t0.clientY; startY = t0.clientY; lastT = Date.now(); velocity = 0;
           if (selectMode) { selStart = touchToCell(e); doSelect(selStart); }
           else { gestureBase = vp ? vp.scrollTop : 0; gestureOffset = 0; applyTransform(0); }
         } else if (type === 'touchmove') {
-          moved = true;
           var t1 = e.touches[0];
           var y = t1.clientY, now = Date.now();
           var dy = lastY - y;
+          // Only mark as moved if the finger traveled beyond the tap threshold.
+          if (!moved && Math.abs(y - startY) > TAP_THRESHOLD) moved = true;
+          // Below threshold: don't scroll/select yet, just track position
+          // so the first real delta is correct when the threshold is crossed.
+          if (!moved) { lastY = y; lastT = now; return; }
           if (selectMode) { doSelect(touchToCell(e)); }
           else { gestureOffset = clamp(gestureOffset + dy); applyTransform(gestureOffset); maybeSyncScroll(); }
           var dt = now - lastT;
