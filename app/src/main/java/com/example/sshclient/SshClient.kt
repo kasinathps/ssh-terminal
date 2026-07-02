@@ -225,12 +225,16 @@ class SshClient(private val knownHostsFile: File? = null) {
         }
     }
 
+    private val sendLock = Any()
+
     fun send(text: String) {
         val ch = shell ?: return
         try {
-            ch.getOutputStream().apply {
-                write(text.toByteArray(Charsets.UTF_8))
-                flush()
+            synchronized(sendLock) {
+                ch.getOutputStream().apply {
+                    write(text.toByteArray(Charsets.UTF_8))
+                    flush()
+                }
             }
         } catch (e: Exception) {
             Log.e("SshClient", "send error", e)

@@ -202,6 +202,7 @@ class SshViewModel(application: Application) : AndroidViewModel(application) {
                 appendTerminal("\r\n*** ${pf.label()} removed ***\r\n")
             } catch (e: Exception) {
                 appendTerminal("\r\n*** Remove forward failed: ${e.message} ***\r\n")
+                _errorEvents.tryEmit("Remove forward failed: ${e.message}")
             }
         }
     }

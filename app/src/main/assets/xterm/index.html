@@ -225,6 +225,17 @@
         window._flushPending(term);
       };
 
+      // Called by the Android side after re-pushing terminal content (e.g.
+      // after rotation) to detect the current alt-screen state — transitions
+      // alone don't fire because the buffer is already in alternate mode.
+      window._checkAltScreen = function () {
+        var t = term.buffer.active.type;
+        if (t !== lastBufferType) {
+          lastBufferType = t;
+          try { SshBridge.onAltScreenChange(t === 'alternate'); } catch (e) {}
+        }
+      };
+
       window._getCurrentLine = function (promptLen) {
         try {
           var b = term.buffer.active;

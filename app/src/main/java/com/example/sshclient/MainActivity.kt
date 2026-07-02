@@ -200,6 +200,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.terminalContent.collect { content ->
+                    val wasZero = lastContentLength == 0
                     if (content.length > lastContentLength) {
                         pushToTerminal(content.substring(lastContentLength))
                     } else if (content.length < lastContentLength) {
@@ -210,6 +211,16 @@ class MainActivity : AppCompatActivity() {
                         // delta cursor so the next append is detected.
                     }
                     lastContentLength = content.length
+                    // After rotation (wasZero + non-empty), the full content
+                    // was just re-pushed. Check alt-screen state since the
+                    // JS side won't fire a transition for an already-alternate buffer.
+                    if (wasZero && content.isNotEmpty()) {
+                        binding.terminalWebView.postDelayed({
+                            binding.terminalWebView.evaluateJavascript(
+                                "try{window._checkAltScreen()}catch(e){}", null
+                            )
+                        }, 200)
+                    }
                 }
             }
         }
@@ -233,6 +244,9 @@ class MainActivity : AppCompatActivity() {
                     // gets the whole screen (except the Disconnect button).
                     binding.formFields.visibility = if (connected) View.GONE else View.VISIBLE
                     binding.keyBar.visibility = if (connected) View.VISIBLE else View.GONE
+                    // "Forwards" when connected (manages active tunnels);
+                    // "Manage" when disconnected (host keys, settings).
+                    binding.forwardButton.text = if (connected) "Forwards" else "Manage"
                     // One-tap reconnect only makes sense when disconnected and
                     // we remember a successful prior connect.
                     binding.reconnectButton.visibility =
@@ -301,7 +315,7 @@ class MainActivity : AppCompatActivity() {
             contentResolver.openInputStream(uri)?.use { input ->
                 dest.outputStream().use { out -> input.copyTo(out) }
             } ?: run {
-                Toast.makeText(this, "Could not read key file", Toast.LENGTH_LONG).show()
+                if (!isFinishing && !isDestroyed) Toast.makeText(applicationContext, "Could not read key file", Toast.LENGTH_LONG).show()
                 return@registerForActivityResult
             }
             keyPath = dest.absolutePath
@@ -311,7 +325,7 @@ class MainActivity : AppCompatActivity() {
             val shortName = if (rawName.length > 20) rawName.take(18) + "…" else rawName
             binding.keyFileButton.text = "Key: $shortName"
         } catch (e: Exception) {
-            Toast.makeText(this, "Key load failed: ${e.message}", Toast.LENGTH_LONG).show()
+            if (!isFinishing && !isDestroyed) Toast.makeText(applicationContext, "Key load failed: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -323,18 +337,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun connect() {
         val host = binding.hostInput.text.toString().trim()
-        val port = binding.portInput.text.toString().trim().toIntOrNull()?.takeIf { it in 1..65535 } ?: 22
+        val portText = binding.portInput.text.toString().trim()
+        val port = portText.toIntOrNull()?.takeIf { it in 1..65535 }
+        if (port == null && portText.isNotEmpty()) {
+            if (!isFinishing && !isDestroyed) Toast.makeText(applicationContext, "Invalid port, using 22", Toast.LENGTH_SHORT).show()
+        }
+        val usePort = port ?: 22
         val user = binding.userInput.text.toString().trim()
         val password = binding.passInput.text.toString().takeIf { it.isNotEmpty() }
         val keyPass = binding.keyPassInput.text.toString().takeIf { it.isNotEmpty() }
         val agentFwd = binding.agentForwarding.isChecked
 
         if (host.isEmpty() || user.isEmpty()) {
-            Toast.makeText(this, "Host and username required", Toast.LENGTH_SHORT).show()
+            if (!isFinishing && !isDestroyed) Toast.makeText(applicationContext, "Host and username required", Toast.LENGTH_SHORT).show()
             return
         }
         if (password == null && keyPath == null) {
-            Toast.makeText(this, "Provide a password or a private key", Toast.LENGTH_SHORT).show()
+            if (!isFinishing && !isDestroyed) Toast.makeText(applicationContext, "Provide a password or a private key", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -346,10 +365,10 @@ class MainActivity : AppCompatActivity() {
         )
         prefs.edit()
             .putString("host", host)
-            .putInt("port", port)
+            .putInt("port", usePort)
             .putString("user", user)
             .apply()
-        viewModel.connect(auth, host, port, agentForwarding = agentFwd)
+        viewModel.connect(auth, host, usePort, agentForwarding = agentFwd)
     }
 
     private fun disconnect() {
@@ -377,11 +396,11 @@ class MainActivity : AppCompatActivity() {
             }
             .setPositiveButton("Add") { _, _ ->
                 if (connected) showAddForwardDialog()
-                else Toast.makeText(this, "Connect first to add forwards", Toast.LENGTH_SHORT).show()
+                else if (!isFinishing && !isDestroyed) Toast.makeText(applicationContext, "Connect first to add forwards", Toast.LENGTH_SHORT).show()
             }
             .setNeutralButton("Host Keys") { _, _ ->
                 if (connected) {
-                    Toast.makeText(this, "Disconnect first to clear host keys", Toast.LENGTH_SHORT).show()
+                    if (!isFinishing && !isDestroyed) Toast.makeText(applicationContext, "Disconnect first to clear host keys", Toast.LENGTH_SHORT).show()
                     return@setNeutralButton
                 }
                 AlertDialog.Builder(this)
@@ -389,7 +408,7 @@ class MainActivity : AppCompatActivity() {
                     .setMessage("This forgets all trusted host keys so the next connection re-prompts for verification.")
                     .setPositiveButton("Clear") { _, _ ->
                         viewModel.clearKnownHosts()
-                        Toast.makeText(this, "Host keys cleared", Toast.LENGTH_SHORT).show()
+                        if (!isFinishing && !isDestroyed) Toast.makeText(applicationContext, "Host keys cleared", Toast.LENGTH_SHORT).show()
                     }
                     .setNegativeButton("Cancel", null)
                     .show()
@@ -427,10 +446,10 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Add") { _, _ ->
                 val host = hostEt.text.toString().trim().ifEmpty { "127.0.0.1" }
                 val listen = listenEt.text.toString().trim().toIntOrNull() ?: run {
-                    Toast.makeText(this, "Bad listen port", Toast.LENGTH_SHORT).show(); return@setPositiveButton
+                    if (!isFinishing && !isDestroyed) Toast.makeText(applicationContext, "Bad listen port", Toast.LENGTH_SHORT).show(); return@setPositiveButton
                 }
                 val target = targetEt.text.toString().trim().toIntOrNull() ?: run {
-                    Toast.makeText(this, "Bad target port", Toast.LENGTH_SHORT).show(); return@setPositiveButton
+                    if (!isFinishing && !isDestroyed) Toast.makeText(applicationContext, "Bad target port", Toast.LENGTH_SHORT).show(); return@setPositiveButton
                 }
                 val isLocal = dirSpinner.selectedItemPosition == 0
                 val pf = PortForward(
@@ -508,8 +527,8 @@ private fun setupKeyBar() {
     /** CTRL / ALT are sticky one-shot modifiers: toggling highlights the button
      *  and the next character typed in the compose box (or a one-char Send) is
      *  emitted as Ctrl+char / Alt+char, then the modifier auto-clears. */
-    private var ctrlActive = false
-    private var altActive = false
+    @Volatile private var ctrlActive = false
+    @Volatile private var altActive = false
 
     private fun toggleCtrl() {
         ctrlActive = !ctrlActive
@@ -801,6 +820,16 @@ private fun setupKeyBar() {
                 else -> false
             }
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        binding.terminalWebView.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        binding.terminalWebView.onResume()
     }
 
     override fun onDestroy() {
