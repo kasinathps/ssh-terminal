@@ -14,4 +14,7 @@
     <string name="cd_arrow_down">Down arrow</string>
     <string name="cd_arrow_left">Left arrow</string>
     <string name="cd_arrow_right">Right arrow</string>
+    <string name="hint_listen_port">Listen port</string>
+    <string name="hint_target_host">Target host</string>
+    <string name="hint_target_port">Target port</string>
 </resources>

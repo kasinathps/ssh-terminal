@@ -294,7 +294,9 @@ class MainActivity : AppCompatActivity() {
         val saved = File(filesDir, "id_picked")
         if (saved.exists()) {
             keyPath = saved.absolutePath
-            binding.keyFileButton.text = "Key: selected"
+            // Restore the display name from prefs (persisted at pick time).
+            val name = prefs.getString("key_name", null)
+            binding.keyFileButton.text = if (name != null) "Key: $name" else "Key: selected"
         }
     }
 
@@ -428,9 +430,9 @@ class MainActivity : AppCompatActivity() {
         // Direction-neutral labels: "Listen port" is where the forward listens
         // (client-side for L, server-side for R); "Target port" is where it
         // connects to. No label swapping needed regardless of direction.
-        val listenEt = box("Listen port", "8080", numeric = true)
-        val hostEt = box("Target host", "127.0.0.1")
-        val targetEt = box("Target port", "80", numeric = true)
+        val listenEt = box(getString(R.string.hint_listen_port), "8080", numeric = true)
+        val hostEt = box(getString(R.string.hint_target_host), "127.0.0.1")
+        val targetEt = box(getString(R.string.hint_target_port), "80", numeric = true)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 24, 48, 24)
@@ -503,7 +505,7 @@ class MainActivity : AppCompatActivity() {
         return sb.toString()
     }
 
-private fun setupKeyBar() {
+    private fun setupKeyBar() {
         binding.keyEsc.setOnClickListener   { viewModel.send("\u001B") }
         binding.keyTab.setOnClickListener   { tabComplete() }
         binding.keyCtrlC.setOnClickListener {
@@ -612,9 +614,17 @@ private fun setupKeyBar() {
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
             if (syncing || count == 0) return
             if (start + count == s?.length && !needResync) {
-                // Insertion at end → forward chars (through sendKey for modifier).
+                // Insertion at end → forward to shell.
                 val inserted = s.subSequence(start, start + count).toString()
-                for (c in inserted) sendKey(c)
+                if (count == 1) {
+                    // Single char: go through sendKey for Ctrl/Alt modifier support.
+                    sendKey(inserted[0])
+                } else {
+                    // Multi-char (paste): send as a single write+flush so the
+                    // shell receives the whole string atomically (no interleave
+                    // of individual char echoes that garbles the terminal).
+                    viewModel.send(inserted)
+                }
             } else {
                 // Mid-line insertion → full resync.
                 needResync = true
@@ -637,8 +647,8 @@ private fun setupKeyBar() {
             val text = s?.toString().orEmpty()
             // Clear the shell's line (Ctrl-U) and retype it from scratch so
             // the shell's cursor and content match the compose box exactly.
-            viewModel.send("\u0015") // Ctrl-U
-            for (c in text) viewModel.send(c.toString())
+            // Send the whole text in one call so it arrives atomically.
+            viewModel.send("\u0015" + text) // Ctrl-U + retype
         }
     }
 
